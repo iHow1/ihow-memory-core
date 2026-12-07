@@ -1020,6 +1020,7 @@ function claudeUserScopeMissing(result: {
   return [
     'No user-scoped MCP server found',
     'No user-scoped MCP server found with name: ihow-memory',
+    'No MCP server named "ihow-memory" in user scope',
   ].some((message) => populated === message || populated === `${message}\n` || populated === `${message}\r\n`);
 }
 
@@ -1030,13 +1031,22 @@ function claudeMcpGetMissing(result: {
   stdout?: string | null;
   stderr?: string | null;
 }): boolean {
-  // Claude Code 2.1.158's observed missing-name result. Unlike remove, this gate deliberately
-  // accepts only the complete real result (exit 1, empty stdout, exact stderr including its LF).
-  return result.status === 1
-    && result.signal === null
-    && result.error === undefined
-    && (result.stdout || '') === ''
-    && (result.stderr || '') === 'No MCP server found with name: "ihow-memory". No MCP servers are configured.\n';
+  if (result.status !== 1 || result.signal !== null || result.error !== undefined || result.stdout) return false;
+  const stderr = result.stderr || '';
+  // Require one complete diagnostic line on stderr. Extra output may be a real failure.
+  const line = /^([^\r\n]+)\r?\n$/.exec(stderr)?.[1];
+  if (!line) return false;
+  const legacy = 'No MCP server found with name: "ihow-memory". ';
+  const current = 'No MCP server named "ihow-memory". ';
+  if (line === legacy + 'No MCP servers are configured.' ||
+      line === current + 'Run `claude mcp add` to add one.') return true;
+  const listPrefix = [legacy, current].map((prefix) => prefix + 'Configured servers: ')
+    .find((prefix) => line.startsWith(prefix));
+  if (!listPrefix) return false;
+  // Configured names can include spaces, Unicode, and punctuation. Newer CLIs truncate long lists.
+  const names = line.slice(listPrefix.length).replace(/ \(and [1-9][0-9]* more — run `claude mcp list` to see all\)$/, '');
+  return names.split(', ').every((name) =>
+    name.trim() !== '' && name !== 'ihow-memory' && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name));
 }
 
 function parseCodexMcpGet(stdout: string): NormalizedMcpSpec | null {

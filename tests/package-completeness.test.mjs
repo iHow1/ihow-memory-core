@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const RELEASE_VERSION = '0.1.1';
+const RELEASE_VERSION = '0.1.2';
 
 function readRoot(relative) {
   return fs.readFileSync(path.join(ROOT, relative), 'utf8');
@@ -29,7 +29,7 @@ function releaseSection(changelog, version) {
   return match[1];
 }
 
-test('stable 0.1.1 candidate metadata and docs stay truthful and aligned', () => {
+test('stable release metadata and docs stay truthful and aligned', () => {
   const manifest = JSON.parse(readRoot('package.json'));
   const lock = JSON.parse(readRoot('package-lock.json'));
   assert.equal(manifest.version, RELEASE_VERSION);
@@ -39,7 +39,8 @@ test('stable 0.1.1 candidate metadata and docs stay truthful and aligned', () =>
   assert.deepEqual(lock.packages?.['']?.dependencies ?? {}, {}, 'lockfile preserves the zero-runtime-dependency contract');
 
   const changelog = readRoot('CHANGELOG.md');
-  const patch = releaseSection(changelog, RELEASE_VERSION);
+  assert.match(releaseSection(changelog, RELEASE_VERSION), /Claude Code 2\.1\.283/);
+  const patch = releaseSection(changelog, '0.1.1');
   assert.match(patch, /operational metadata.*lexical indexing/i);
   assert.match(patch, /original Markdown.*business dates.*governance filtering/i);
   assert.match(patch, /transactional legacy-index migration/i);
@@ -142,12 +143,11 @@ test('stable 0.1.1 candidate metadata and docs stay truthful and aligned', () =>
   assert.match(alpha31, /(?:no|not)[^\n]*(?:APPLIED|authoritative write)/i);
 
   const readmes = [
-    ['README.md', readRoot('README.md'), /Stable release candidate/i, /npm `?latest`?.*(?:source of truth|availability)/i],
-    ['README.zh-CN.md', readRoot('README.zh-CN.md'), /稳定版候选/i, /npm `?latest`?.*(?:真相源|可用)/i],
+    ['README.md', readRoot('README.md'), 'Stable release', /npm `?latest`?.*(?:source of truth|availability)/i],
+    ['README.zh-CN.md', readRoot('README.zh-CN.md'), '正式版', /npm `?latest`?.*(?:真相源|可用)/i],
   ];
   for (const [name, readme, versionLabel, registryTruth] of readmes) {
-    assert.match(readme, /0\.1\.1/, `${name} states the candidate version`);
-    assert.match(readme, versionLabel, `${name} identifies the stable surface`);
+    assert.ok(readme.includes(versionLabel + ' `' + RELEASE_VERSION + '`'), `${name} identifies the current stable release`);
     assert.match(readme, registryTruth, `${name} identifies npm latest as the stable availability source`);
     assert.doesNotMatch(readme, /npx ihow-memory@next/, `${name} uses the stable CLI path in commands`);
     assert.match(readme, /\.workbuddy\/\.mcp\.json/, `${name} states WorkBuddy's effective user-scope path`);

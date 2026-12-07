@@ -57,7 +57,7 @@ if (argv[1] === 'get') {
     if (failure.stderr) process.stderr.write(String(failure.stderr));
     process.exit(Number.isInteger(failure.status) ? failure.status : 1);
   }
-  if (!state || state.getMissing) {
+  if (!state) {
     process.stderr.write('No MCP server found with name: "ihow-memory". No MCP servers are configured.\\n');
     process.exit(1);
   }
@@ -521,33 +521,62 @@ test('Claude changed canonical user spec is replaced even when get would fail', 
   assert.deepEqual((await mutations(fixture.logPath)).map((entry) => entry.op), ['remove', 'add']);
 });
 
-test('Claude canonical absence plus the exact real get-missing result permits add', async (t) => {
-  const fixture = await makeClaudeFixture(t, 'canonical-absent-get-missing');
-  await fs.writeFile(fixture.statePath, JSON.stringify({ getMissing: true }), 'utf8');
-  await fs.rm(path.join(fixture.home, '.claude.json'), { force: true });
+const legacyGetMissing = 'No MCP server found with name: "ihow-memory". ';
+const currentGetMissing = 'No MCP server named "ihow-memory". ';
+const newEmpty = currentGetMissing + 'Run `claude mcp add` to add one.\n';
+for (const [name, stderr] of [
+  ['legacy empty', legacyGetMissing + 'No MCP servers are configured.\n'],
+  ['legacy configured', legacyGetMissing + 'Configured servers: sample-one, sample_two\n'],
+  ['current empty', newEmpty],
+  ['current configured', currentGetMissing + 'Configured servers: sample-one, plugin:sample:two, claude.ai Calendar, 工具\n'],
+  ['current truncated list', currentGetMissing + 'Configured servers: a, b, c, d, e, f, g, h (and 7 more — run `claude mcp list` to see all)\n'],
+]) {
+  test(`Claude get missing (${name}) permits a user-scoped add`, async (t) => {
+    const fixture = await makeClaudeFixture(t, 'get-missing');
+    await fs.writeFile(fixture.statePath, JSON.stringify({ getFailure: { stderr } }));
+    const result = runJson(fixture);
+    assert.equal(result.applied, true);
+    assert.equal(result.restart.required, true);
+    assert.deepEqual((await mutations(fixture.logPath)).map((entry) => entry.op), ['add']);
+  });
+}
 
-  const result = runJson(fixture);
-  assert.equal(result.applied, true);
-  assert.equal(result.restart.required, true);
-  assert.deepEqual((await mutations(fixture.logPath)).map((entry) => entry.op), ['add']);
-});
+for (const [name, getFailure] of [
+  ['permission failure', { stderr: 'permission denied\n' }],
+  ['mixed streams', { stdout: 'connection failed\n', stderr: newEmpty }],
+  ['extra diagnostic', { stderr: currentGetMissing + 'Configured servers: sample\npermission denied\n' }],
+  ['wrong exit code', { status: 2, stderr: newEmpty }],
+  ['wrong name', { stderr: newEmpty.replace('ihow-memory', 'other') }],
+  ['empty server list', { stderr: currentGetMissing + 'Configured servers: \n' }],
+]) {
+  test(`Claude get error (${name}) fails before add`, async (t) => {
+    const fixture = await makeClaudeFixture(t, 'get-failure');
+    await fs.writeFile(fixture.statePath, JSON.stringify({ getFailure }));
+    const result = runJson({ ...fixture, allowFailure: true });
+    assert.equal(result.applied, false);
+    assert.equal(result.restart.required, false);
+    assert.match(result.skipped[0].error, /claude_mcp_get_failed/);
+    assert.deepEqual(await mutations(fixture.logPath), []);
+  });
+}
 
-test('Claude canonical absence plus arbitrary get failure fails before add', async (t) => {
-  const fixture = await makeClaudeFixture(t, 'canonical-absent-get-failure');
-  await fs.writeFile(
-    fixture.statePath,
-    JSON.stringify({ getFailure: { stderr: 'permission denied\n' } }),
-    'utf8',
-  );
-  await fs.rm(path.join(fixture.home, '.claude.json'), { force: true });
-
-  const result = runJson({ ...fixture, allowFailure: true });
-  assert.equal(result.ok, false);
-  assert.equal(result.applied, false);
-  assert.equal(result.restart.required, false);
-  assert.deepEqual(await mutations(fixture.logPath), [], 'unrecognized get failure must prevent add');
-  assert.match(result.skipped[0].error, /claude_mcp_get_failed/i);
-});
+for (const [name, stderr, missing] of [
+  ['legacy', 'No user-scoped MCP server found with name: ihow-memory\n', true],
+  ['current', 'No MCP server named "ihow-memory" in user scope\n', true],
+  ['wrong scope', 'No MCP server named "ihow-memory" in project scope\n', false],
+  ['extra diagnostic', 'No MCP server named "ihow-memory" in user scope\npermission denied\n', false],
+]) {
+  test(`Claude remove result (${name}) gates replacement of a stale user entry`, async (t) => {
+    const fixture = await makeClaudeFixture(t, 'remove-missing');
+    const stale = { command: 'node', args: ['/stale/server.js'] };
+    await fs.writeFile(path.join(fixture.home, '.claude.json'), JSON.stringify({ mcpServers: { 'ihow-memory': stale } }));
+    await fs.writeFile(fixture.statePath, JSON.stringify({ ...stale, removeFailure: { stderr } }));
+    const result = runJson({ ...fixture, allowFailure: !missing });
+    assert.equal(result.applied, missing);
+    assert.deepEqual((await mutations(fixture.logPath)).map((entry) => entry.op), missing ? ['add'] : []);
+    if (!missing) assert.match(result.skipped[0].error, /claude_mcp_remove_failed/);
+  });
+}
 
 test('Claude human parser uncertainty without canonical snapshot is mutation-free and fail-closed', async (t) => {
   const fixture = await makeClaudeFixture(t, 'human-output');

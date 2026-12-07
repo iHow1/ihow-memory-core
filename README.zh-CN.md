@@ -207,7 +207,7 @@ stdio MCP server（由 `connect` 注册，或通过 `init` 片段手工配置）
 ```text
 ihow-memory setup            零配置:检测 runtime → 接 MCP + skill + 自动捕获/recall hooks → 自检（推荐;幂等、本地）[--dry-run] [--json]
 ihow-memory init             创建受管 workspace，打印 MCP 配置片段
-ihow-memory connect          自动配置 runtime（claude-code | codex | cursor | workbuddy | claude-desktop | opencode | hermes | openclaw | vscode | gemini）[--dry-run]
+ihow-memory connect          自动配置 runtime（claude-code | codex | omp | cursor | workbuddy | claude-desktop | opencode | hermes | openclaw | vscode | gemini）[--dry-run]
 ihow-memory continue         上下文边界后接班——verify-first 交接 + live git 锚点（GREEN/YELLOW/RED）[关键词] [--list] [--json]
 ihow-memory install-skill    安装 Claude Code 记忆 skill 到 ~/.claude/skills
 ihow-memory install-hook     安装 hooks——Stop（协作提示）+ SessionStart（确定式 floor）+ UserPromptSubmit recall（reviewed 优先 + 受门控 auto soft facts，默认开；--no-recall 跳过）（默认 project-local；--global-hook 用户级）
@@ -330,7 +330,7 @@ Hosted runtime 不包含在本 npm 包与本仓库中。
 
 ## 状态
 
-稳定版候选 `0.1.1`（本地集成候选，完整门禁结果单独记录；上方 npm 徽章显示当前已发布版本，详见 [CHANGELOG.md](./CHANGELOG.md)）。包版本身份已稳定，但 runtime 证据边界仍刻意收窄：Claude Code 每日 dogfood，拥有最完整的原生 Hook 路径；Codex 有原生 SessionStart / PreCompact / UserPromptSubmit Hook 与主动 AGENTS 记忆循环；OMP 现有托管生命周期扩展与可读本地会话；Hermes 包含包内 lifecycle 与 compaction 适配器；独立发布的 DSH 适配器已对官方 `0.1.1-rc.2` Host 做单机 smoke；其他 runtime 的较窄证据以 [Runtime 支持](#runtime-支持)为准。Node >= 22.12 是硬性要求（`node:sqlite`）。已在 macOS 与 Linux 验证；原生 Windows 为**实验性**，受支持路径为 WSL。npm 包内含编译后的 CLI、stdio MCP server、只读本地 console、OMP 生命周期扩展、Hermes 包内适配器、DSH Core 契约、隐私契约与 evidence-first 发布资产。实验性表面仍可能变化。
+正式版 `0.1.2` 修复了 Claude Code 2.1.283 下的首次配置问题。详见 [npm 包](https://www.npmjs.com/package/ihow-memory)和[更新日志](./CHANGELOG.md)。包版本身份已稳定，但 runtime 证据边界仍刻意收窄：Claude Code 每日 dogfood，拥有最完整的原生 Hook 路径；Codex 有原生 SessionStart / PreCompact / UserPromptSubmit Hook 与主动 AGENTS 记忆循环；OMP 现有托管生命周期扩展与可读本地会话；Hermes 包含包内 lifecycle 与 compaction 适配器；独立发布的 DSH 适配器已对官方 `0.1.1-rc.2` Host 做单机 smoke；其他 runtime 的较窄证据以 [Runtime 支持](#runtime-支持)为准。Node >= 22.12 是硬性要求（`node:sqlite`）。已在 macOS 与 Linux 验证；原生 Windows 为**实验性**，受支持路径为 WSL。npm 包内含编译后的 CLI、stdio MCP server、只读本地 console、OMP 生命周期扩展、Hermes 包内适配器、DSH Core 契约、隐私契约与 evidence-first 发布资产。实验性表面仍可能变化。
 
 **0.1.1 正确性修复：** 自动生成的运行元数据不再影响词法排序；事务性索引迁移保留原始 Markdown、业务日期和治理过滤。工作区与激活回执台账可恢复老旧空锁，新锁以完整 PID 记录原子公开。详见[锁恢复与升级限制](./docs/workspace-locking.md)。这些改动不扩大 runtime 激活信任。
 

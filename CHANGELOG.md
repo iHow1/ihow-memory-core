@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with pre-release tags.
 
+## [0.1.2] — 2026-12-07
+
+### Fixed
+
+- Recognize missing MCP servers during setup with Claude Code 2.1.283, both on a fresh install and when other servers are configured. User-scoped removal also recognizes the updated message. Unexpected CLI failures still stop configuration.
+- Include OMP in the English and Chinese CLI quick references.
+
 ## [0.1.1] — 2026-09-07
 
 ### Fixed
